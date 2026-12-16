@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aes_tool.crypto import (
     HEADER_LEN,
+    MAX_LOG2_N,
     MIN_LOG2_N,
     AuthenticationError,
     CryptoError,
@@ -67,6 +68,16 @@ class StreamTests(unittest.TestCase):
     def test_empty_password_rejected(self):
         with self.assertRaises(CryptoError):
             enc(b"x", "")
+
+    def test_excessive_kdf_cost_in_file_header_is_rejected(self):
+        blob = bytearray(enc(b"data"))
+        blob[5] = MAX_LOG2_N + 1  # log2(N), before the salt and nonce
+        with self.assertRaises(InvalidFileError):
+            dec(bytes(blob))
+
+    def test_encrypt_rejects_excessive_kdf_cost(self):
+        with self.assertRaises(CryptoError):
+            encrypt_stream(io.BytesIO(b"x"), io.BytesIO(), "password", log2_n=MAX_LOG2_N + 1)
 
 
 class FileTests(unittest.TestCase):
