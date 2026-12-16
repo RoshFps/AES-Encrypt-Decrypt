@@ -37,7 +37,7 @@ TAG_LEN = 16
 KEY_LEN = 32
 DEFAULT_LOG2_N = 15  # scrypt N = 32768, r = 8, p = 1  (~32 MiB memory)
 MIN_LOG2_N = 14
-MAX_LOG2_N = 22
+MAX_LOG2_N = 17  # cap untrusted file headers at about 128 MiB of scrypt memory
 CHUNK_SIZE = 64 * 1024
 
 _HEADER = struct.Struct(f">4sBB{SALT_LEN}s{NONCE_LEN}s")
@@ -65,6 +65,8 @@ class Header:
     nonce: bytes
 
     def pack(self) -> bytes:
+        if not MIN_LOG2_N <= self.log2_n <= MAX_LOG2_N:
+            raise CryptoError("Key-derivation parameters are out of range.")
         return _HEADER.pack(MAGIC, VERSION, self.log2_n, self.salt, self.nonce)
 
     @classmethod
@@ -85,6 +87,8 @@ def derive_key(password: str, salt: bytes, log2_n: int = DEFAULT_LOG2_N) -> byte
     """Stretch a password into a 256-bit key with scrypt."""
     if not password:
         raise CryptoError("Password must not be empty.")
+    if not MIN_LOG2_N <= log2_n <= MAX_LOG2_N:
+        raise CryptoError("Key-derivation parameters are out of range.")
     kdf = Scrypt(salt=salt, length=KEY_LEN, n=2**log2_n, r=8, p=1)
     return kdf.derive(password.encode("utf-8"))
 
